@@ -1,0 +1,24 @@
+# Java / build
+target/
+build/
+.gradle/
+*.class
+
+# Frontend
+node_modules/
+dist/
+coverage/
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# Local config and secrets
+.env
+.env.*
+!.env.example
+*.log
+
+# OS
+.DS_Store
