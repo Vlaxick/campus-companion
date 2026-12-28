@@ -28,7 +28,7 @@ public class TaskService {
         var updated = repository.update(data -> {
             var tasks = new ArrayList<>(data.tasks());
             tasks.add(copyWithId(task, data.nextTaskId()));
-            return new PlannerRepository.Data(data.lessons(), tasks, data.nextLessonId(), data.nextTaskId() + 1);
+            return new PlannerRepository.Data(data.lessons(), tasks, data.nextLessonId(), data.nextTaskId() + 1, data.bot());
         });
         return updated.tasks().getLast();
     }
@@ -39,7 +39,7 @@ public class TaskService {
         repository.update(data -> {
             var tasks = new ArrayList<>(data.tasks());
             tasks.set(indexOf(tasks, id), replacement);
-            return new PlannerRepository.Data(data.lessons(), tasks, data.nextLessonId(), data.nextTaskId());
+            return new PlannerRepository.Data(data.lessons(), tasks, data.nextLessonId(), data.nextTaskId(), data.bot());
         });
         return replacement;
     }
@@ -48,7 +48,7 @@ public class TaskService {
         repository.update(data -> {
             var tasks = new ArrayList<>(data.tasks());
             tasks.remove(indexOf(tasks, id));
-            return new PlannerRepository.Data(data.lessons(), tasks, data.nextLessonId(), data.nextTaskId());
+            return new PlannerRepository.Data(data.lessons(), tasks, data.nextLessonId(), data.nextTaskId(), data.bot());
         });
     }
 

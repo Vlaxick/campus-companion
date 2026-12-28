@@ -1,7 +1,9 @@
 package com.campuscompanion.backend.repository;
 
+import com.campuscompanion.backend.model.BotState;
 import com.campuscompanion.backend.model.Lesson;
 import com.campuscompanion.backend.model.StudyTask;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Repository;
 import tools.jackson.databind.ObjectMapper;
@@ -16,7 +18,7 @@ import java.util.function.UnaryOperator;
 @Repository
 public class PlannerRepository {
     public record Data(List<Lesson> lessons, List<StudyTask> tasks,
-                       long nextLessonId, long nextTaskId) {
+                       long nextLessonId, long nextTaskId, BotState bot) {
         public Data {
             lessons = List.copyOf(lessons);
             tasks = List.copyOf(tasks);
@@ -26,8 +28,15 @@ public class PlannerRepository {
     private final ObjectMapper mapper;
     private final Path file;
     private Data data;
+    private boolean inTransaction;
 
-    public PlannerRepository(ObjectMapper mapper, @Value("${campus.data-dir:./data}") String directory) {
+    public PlannerRepository(ObjectMapper mapper, String directory) {
+        this(mapper, directory, true);
+    }
+
+    @Autowired
+    public PlannerRepository(ObjectMapper mapper, @Value("${campus.data-dir:./data}") String directory,
+                             @Value("${campus.seed-demo:true}") boolean seedDemo) {
         this.mapper = mapper;
         this.file = Path.of(directory).resolve("planner.json").toAbsolutePath();
         try {
@@ -35,7 +44,7 @@ public class PlannerRepository {
             if (Files.exists(file)) {
                 this.data = mapper.readValue(file.toFile(), Data.class);
             } else {
-                this.data = seed();
+                this.data = seedDemo ? seed() : new Data(List.of(), List.of(), 1, 1, null);
                 save(data);
             }
         } catch (Exception e) {
@@ -49,9 +58,28 @@ public class PlannerRepository {
 
     public synchronized Data update(UnaryOperator<Data> change) {
         Data updated = change.apply(data);
-        save(updated);
+        if (!inTransaction) save(updated);
         data = updated;
         return updated;
+    }
+
+    // Commit the command, the Telegram offset and its reply in a single file replacement.
+    // A redelivered update must never insert a second lesson or task.
+    public synchronized void processBotChange(UnaryOperator<BotState> command) {
+        if (inTransaction) throw new IllegalStateException("Nested bot change");
+        Data before = data;
+        inTransaction = true;
+        try {
+            BotState state = command.apply(before.bot());
+            Data updated = new Data(data.lessons(), data.tasks(), data.nextLessonId(), data.nextTaskId(), state);
+            save(updated);
+            data = updated;
+        } catch (RuntimeException | Error ex) {
+            data = before;
+            throw ex;
+        } finally {
+            inTransaction = false;
+        }
     }
 
     private void save(Data updated) {
@@ -85,6 +113,6 @@ public class PlannerRepository {
         ), List.of(
                 new StudyTask(1L, "Доробити лабораторну", "Java", today, false, "high"),
                 new StudyTask(2L, "Повторити конспект", "Дискретна математика", today.plusDays(2), false, "normal")
-        ), 4, 3);
+        ), 4, 3, null);
     }
 }

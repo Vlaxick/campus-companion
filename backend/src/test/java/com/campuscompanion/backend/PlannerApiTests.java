@@ -5,6 +5,7 @@ import com.campuscompanion.backend.controller.LessonController;
 import com.campuscompanion.backend.controller.TaskController;
 import com.campuscompanion.backend.repository.PlannerRepository;
 import com.campuscompanion.backend.service.LessonService;
+import com.campuscompanion.backend.service.DigestService;
 import com.campuscompanion.backend.service.TaskService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -64,14 +65,14 @@ class PlannerApiTests {
         long id = mapper.readTree(response).get("id").asLong();
         String digest = mvc.perform(get("/api/digest").param("date",date))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertTrue(mapper.readTree(digest).get("text").asText().contains("Test homework"));
+        assertTrue(mapper.readTree(digest).get("text").asString().contains("Test homework"));
         mvc.perform(put("/api/tasks/{id}",id).contentType(MediaType.APPLICATION_JSON).content(input.replace("false","true")))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.completed").value(true));
         var reloaded = new TaskService(new PlannerRepository(mapper,directory.toString()));
         assertTrue(reloaded.getAllTasks().stream().anyMatch(t -> t.id() == id && t.completed()));
         digest = mvc.perform(get("/api/digest").param("date",date))
                 .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
-        assertFalse(mapper.readTree(digest).get("text").asText().contains("Test homework"));
+        assertFalse(mapper.readTree(digest).get("text").asString().contains("Test homework"));
         mvc.perform(post("/api/tasks").contentType(MediaType.APPLICATION_JSON).content(input.replace("Test homework"," ")))
                 .andExpect(status().isBadRequest());
         mvc.perform(delete("/api/tasks/{id}",id)).andExpect(status().isNoContent());
@@ -81,6 +82,6 @@ class PlannerApiTests {
         var lessons = new LessonService(repository);
         var tasks = new TaskService(repository);
         return MockMvcBuilders.standaloneSetup(
-                new LessonController(lessons), new TaskController(tasks), new DigestController(lessons,tasks)).build();
+                new LessonController(lessons), new TaskController(tasks), new DigestController(new DigestService(lessons, tasks))).build();
     }
 }
