@@ -22,3 +22,7 @@ coverage/
 
 # OS
 .DS_Store
+
+# Local planner data
+/data/
+/backend/data/
